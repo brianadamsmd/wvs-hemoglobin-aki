@@ -1,0 +1,16 @@
+# Never commit data or results: MIMIC data may be shared only through PhysioNet.
+results_v2/
+submission/
+Datasets/
+*.csv
+*.csv.gz
+*.parquet
+*.json
+*.docx
+*.xlsx
+*.tif
+*.png
+*.pdf
+.venv/
+__pycache__/
+.DS_Store
