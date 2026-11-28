@@ -10,7 +10,7 @@ Outcomes (first time reached, hours from time zero, within 7 days):
                stage 1 detection (delayed entry)
 
 Exposures use only draws strictly before each risk interval (same machinery as the primary
-analyses, analysis_v2_anemia_burden.build_long). Specifications:
+analyses, analysis_anemia_burden.build_long). Specifications:
   running nadir             lowest postoperative hemoglobin so far
   + number of draws         running nadir adjusted for log(1 + draws so far); a running minimum
                             falls mechanically with more sampling
@@ -25,9 +25,9 @@ Also, among admissions with AKI: lowest and most recent hemoglobin drawn before 
 reaching stage 2-3, stage 3, RRT, or progression (logistic; adjusted for hours to detection and,
 separately, the number of draws before detection).
 
-Output (aggregate only): results_v2/19_severity_outcomes.csv
+Output (aggregate only): results/19_severity_outcomes.csv
 
-Run: ~/.venvs/wvs_v2/bin/python "python script/analysis_v2_severity.py"
+Run: python "python script/analysis_severity.py"
 """
 
 import sys
@@ -40,8 +40,8 @@ import statsmodels.formula.api as smf
 from lifelines import CoxPHFitter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import analysis_v2_anemia_burden as burden  # noqa: E402
-import analysis_v2_temporal as temporal  # noqa: E402
+import analysis_anemia_burden as burden  # noqa: E402
+import analysis_temporal as temporal  # noqa: E402
 
 warnings.filterwarnings("ignore")
 OUT = temporal.OUT
@@ -71,7 +71,7 @@ def first_time(kdigo, stage):
 
 def rrt_time():
     with temporal.psycopg.connect(temporal.DSN) as con:
-        r = temporal.read(con, "SELECT hadm_id, rrt_start_hrs::float8 AS hrs FROM wvs_v2.rrt_events")
+        r = temporal.read(con, "SELECT hadm_id, rrt_start_hrs::float8 AS hrs FROM wvs.rrt_events")
     r = r[(r.hrs > 0) & (r.hrs <= HORIZON)]
     return r.groupby("hadm_id").hrs.min()
 

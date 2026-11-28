@@ -11,9 +11,9 @@ covariate set) plus hemoglobin x procedure-group interaction terms. Reported:
     (main effect + interaction; variance includes their covariance)
   - patients and AKI events in each group
 
-Output (aggregate only): results_v2/20_procedure_interaction.csv
+Output (aggregate only): results/20_procedure_interaction.csv
 
-Run: ~/.venvs/wvs_v2/bin/python "python script/analysis_v2_procedure_interaction.py"
+Run: python "python script/analysis_procedure_interaction.py"
 """
 
 import sys
@@ -25,7 +25,7 @@ from lifelines import CoxPHFitter, utils
 from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import analysis_v2_temporal as temporal  # noqa: E402
+import analysis_temporal as temporal  # noqa: E402
 
 OUT = temporal.OUT
 GROUPS = [("Open aortic", None), ("EVAR", "pg_evar"), ("Open peripheral bypass", "pg_bypass"),

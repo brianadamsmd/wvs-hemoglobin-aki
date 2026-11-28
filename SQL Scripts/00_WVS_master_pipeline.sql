@@ -7,13 +7,13 @@
    psql -h localhost -d mimiciv -v ON_ERROR_STOP=1 \
         -f "SQL Scripts/00_WVS_master_pipeline.sql"
  or, to run SQL + all analyses + tables + figures in one step:
-   ~/.venvs/wvs_v2/bin/python "python script/run_master_pipeline.py"
+   python "python script/run_master_pipeline.py"
 
  Steps
    1. Load MIMIC-IV-ECHO tabular files into schema mimiciv_echo (only if the
       schema is not already present; ~5 min).        load_mimic_iv_echo.sql
    2. Build the cohort, baseline creatinine, KDIGO series and time-stamped
-      exposure series in schema wvs_v2.              WVS_v2_temporal_pipeline.sql
+      exposure series in schema wvs.              WVS_temporal_pipeline.sql
    3. Cardiac phenotype (coronary disease; reduced EF, echo first) and
       calendar period, used for Table I and the 10 g/dL subgroup.
  ============================================================================ */
@@ -30,10 +30,10 @@ SELECT (to_regclass('mimiciv_echo.lvef') IS NULL) AS need_echo \gset
 \endif
 
 -- 2. Cohort and time-stamped series
-\ir WVS_v2_temporal_pipeline.sql
+\ir WVS_temporal_pipeline.sql
 
 -- 3. Cardiac phenotype and calendar period
-SET search_path TO wvs_v2, public;
+SET search_path TO wvs, public;
 DROP TABLE IF EXISTS cardiac_flags;
 CREATE TABLE cardiac_flags AS
 WITH dx AS (

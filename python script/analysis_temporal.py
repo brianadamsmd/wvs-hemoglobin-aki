@@ -1,13 +1,13 @@
 """
-WVS v2: temporally gated analysis of postoperative nadir hemoglobin and
+WVS: temporally gated analysis of postoperative nadir hemoglobin and
 KDIGO creatinine-defined AKI after major vascular surgery (MIMIC-IV).
 
-Input : wvs_v2 schema built by SQL Scripts/WVS_v2_temporal_pipeline.sql
-Output: aggregate tables only, written to results_v2/ (no patient-level rows
+Input : wvs schema built by SQL Scripts/WVS_temporal_pipeline.sql
+Output: aggregate tables only, written to results/ (no patient-level rows
         leave the database, in keeping with the PhysioNet DUA).
 
 Run:
-    ~/.venvs/wvs_v2/bin/python "python script/analysis_v2_temporal.py"
+    python "python script/analysis_temporal.py"
 
 Unit of analysis = admission; repeat admissions are retained and all models
 use standard errors clustered by patient. MAP, vasopressor and transfusion
@@ -38,7 +38,7 @@ from statsmodels.miscmodels.ordinal_model import OrderedModel
 
 # Database connection; override with the WVS_DSN environment variable.
 DSN = os.environ.get("WVS_DSN", "host=localhost dbname=mimiciv")  # libpq default user
-OUT = Path(__file__).resolve().parent.parent / "results_v2"
+OUT = Path(__file__).resolve().parent.parent / "results"
 HORIZON = 168.0  # 7 days, hours
 PRIMARY_LANDMARK = 48
 LANDMARKS = [24, 48, 72]
@@ -83,21 +83,21 @@ def load():
                        COALESCE(hx_ckd,0) AS hx_ckd, COALESCE(hx_diabetes,0) AS hx_diabetes,
                        EXTRACT(EPOCH FROM (LEAST(dischtime, COALESCE(deathtime, dischtime)) - t0))/3600.0 AS end_hrs,
                        (deathtime IS NOT NULL AND deathtime <= t0 + INTERVAL '7 days')::int AS died_7d
-                FROM wvs_v2.cohort"""),
-            "kdigo": read(con, "SELECT hadm_id, hrs::float8 AS hrs, kdigo_stage, kdigo_stage_unanchored FROM wvs_v2.kdigo_series"),
-            "hgb": read(con, "SELECT hadm_id, hrs::float8 AS hrs, hgb::float8 AS hgb FROM wvs_v2.hgb_series"),
-            "rbc": read(con, "SELECT hadm_id, hrs::float8 AS hrs, itemid FROM wvs_v2.rbc_events"),
-            "icu": read(con, "SELECT hadm_id, in_hrs::float8 AS in_hrs, out_hrs::float8 AS out_hrs FROM wvs_v2.icu_periods"),
-            "ned": read(con, "SELECT hadm_id, start_hrs::float8 AS start_hrs, end_hrs::float8 AS end_hrs, ned::float8 AS ned FROM wvs_v2.ned_intervals"),
-            "map": read(con, "SELECT hadm_id, start_hrs::float8 AS start_hrs, dur_hrs::float8 AS dur_hrs, map_value::float8 AS map_value FROM wvs_v2.map_intervals"),
+                FROM wvs.cohort"""),
+            "kdigo": read(con, "SELECT hadm_id, hrs::float8 AS hrs, kdigo_stage, kdigo_stage_unanchored FROM wvs.kdigo_series"),
+            "hgb": read(con, "SELECT hadm_id, hrs::float8 AS hrs, hgb::float8 AS hgb FROM wvs.hgb_series"),
+            "rbc": read(con, "SELECT hadm_id, hrs::float8 AS hrs, itemid FROM wvs.rbc_events"),
+            "icu": read(con, "SELECT hadm_id, in_hrs::float8 AS in_hrs, out_hrs::float8 AS out_hrs FROM wvs.icu_periods"),
+            "ned": read(con, "SELECT hadm_id, start_hrs::float8 AS start_hrs, end_hrs::float8 AS end_hrs, ned::float8 AS ned FROM wvs.ned_intervals"),
+            "map": read(con, "SELECT hadm_id, start_hrs::float8 AS start_hrs, dur_hrs::float8 AS dur_hrs, map_value::float8 AS map_value FROM wvs.map_intervals"),
             "derived": read(con, """
                 SELECT hadm_id, MAX(aki_stage_creat) AS mit_cr_stage, MAX(aki_stage) AS mit_any_stage
-                FROM wvs_v2.kdigo_derived_series GROUP BY hadm_id""").set_index("hadm_id"),
-            "flow": read(con, "SELECT * FROM wvs_v2.cohort_flow ORDER BY step"),
+                FROM wvs.kdigo_derived_series GROUP BY hadm_id""").set_index("hadm_id"),
+            "flow": read(con, "SELECT * FROM wvs.cohort_flow ORDER BY step"),
         }
         # Red-cell product orders (hospital-wide), for the transfusion sensitivity analysis; optional.
-        if read(con, "SELECT to_regclass('wvs_v2.rbc_orders') IS NOT NULL AS ok").ok[0]:
-            d["rbc_orders"] = read(con, "SELECT hadm_id, hrs::float8 AS hrs FROM wvs_v2.rbc_orders")
+        if read(con, "SELECT to_regclass('wvs.rbc_orders') IS NOT NULL AS ok").ok[0]:
+            d["rbc_orders"] = read(con, "SELECT hadm_id, hrs::float8 AS hrs FROM wvs.rbc_orders")
     d["cohort"]["proc_group"] = d["cohort"]["index_category"].map(PROC_GROUPS)
     return d
 
@@ -305,7 +305,7 @@ def with_orders(d):
 
 def transfusion_orders(d, aki):
     """Validation of red-cell orders against ICU-charted transfusions, coverage, and the
-    time-varying Cox model with order-based transfusion. Output: results_v2/22_transfusion_orders.csv"""
+    time-varying Cox model with order-based transfusion. Output: results/22_transfusion_orders.csv"""
     o = d["rbc_orders"]
     o = o[(o.hrs > 0) & (o.hrs <= HORIZON)]
     r = d["rbc"]
@@ -415,20 +415,20 @@ def main():
 
     val = c.join(d["derived"], how="left")
     validation = pd.DataFrame([
-        ("v2 cohort size (admissions)", len(c)),
-        ("v2 unique patients", int(c.subject_id.nunique())),
+        ("Cohort size (admissions)", len(c)),
+        ("Unique patients", int(c.subject_id.nunique())),
         ("Time zero from PACU arrival (n)", int((c.t0_source == "1_pacu_arrival").sum())),
         ("Time zero from postoperative ICU arrival (n)", int(c.t0_source.isin(["2_postop_icu_arrival", "4_postop_icu_arrival_next_day"]).sum())),
         ("Time zero from unit transfer on procedure date (n)", int((c.t0_source == "3_unit_transfer_on_procedure_date").sum())),
         ("Time zero date only, noon on procedure date (n)", int((c.t0_source == "5_noon_on_procedure_date").sum())),
-        ("v2 KDIGO creatinine AKI, 7 days (%)", round(100 * c.aki_7d.mean(), 1)),
-        ("v2 sensitivity: 48-h rise not anchored to baseline, 7 days (%)",
+        ("KDIGO creatinine AKI, 7 days (%)", round(100 * c.aki_7d.mean(), 1)),
+        ("Sensitivity: 48-h rise not anchored to baseline, 7 days (%)",
          round(100 * c.index.isin(d["kdigo"].query("kdigo_stage_unanchored >= 1 and 0 < hrs <= @HORIZON").hadm_id).mean(), 1)),
         ("MIT-LCP derived KDIGO creatinine AKI, same patients, 7 days (%)",
          round(100 * (val.mit_cr_stage.fillna(0) > 0).mean(), 1)),
         ("MIT-LCP derived KDIGO creatinine + urine output AKI, 7 days (%)",
          round(100 * (val.mit_any_stage.fillna(0) > 0).mean(), 1)),
-        ("Agreement v2 vs MIT-LCP creatinine AKI (%)",
+        ("Agreement vs MIT-LCP creatinine AKI (%)",
          round(100 * (c.aki_7d == (val.mit_cr_stage.fillna(0) > 0).astype(int)).mean(), 1)),
         ("Baseline from creatinine <=24 h before surgery (n)", int((c.baseline_source == "1_within_24h_preop").sum())),
         ("Baseline from creatinine 24 h-90 d before surgery (n)", int((c.baseline_source == "2_24h_to_90d_preop").sum())),

@@ -10,7 +10,7 @@
    Run after the cohort pipeline:
      psql -d mimiciv -f "SQL Scripts/WVS_uo_reliability.sql"
    ========================================================================== */
-SET search_path TO wvs_v2, public;
+SET search_path TO wvs, public;
 
 -- ICU time inside (0, 168] h per stay
 DROP TABLE IF EXISTS uo_icu_win;

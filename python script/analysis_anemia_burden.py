@@ -1,15 +1,15 @@
 """
-WVS v2 exploratory analysis: postoperative anemia BURDEN and TRAJECTORY as
+WVS exploratory analysis: postoperative anemia BURDEN and TRAJECTORY as
 predictors of KDIGO creatinine AKI after vascular surgery (MIMIC-IV).
 
 Exploratory: specified after the primary results, before any anemia-burden
-outcome model was run. Reuses the cohort, AKI onset and covariates of analysis_v2_temporal.py.
-Output: aggregate tables only, in results_v2/ (files 12_*).
+outcome model was run. Reuses the cohort, AKI onset and covariates of analysis_temporal.py.
+Output: aggregate tables only, in results/ (files 12_*).
 
 Run:
-    ~/.venvs/wvs_v2/bin/python "python script/analysis_v2_anemia_burden.py" --describe
+    python "python script/analysis_anemia_burden.py" --describe
         exposure distributions only (no outcome models)
-    ~/.venvs/wvs_v2/bin/python "python script/analysis_v2_anemia_burden.py" --primary 7|8 --cardiac either|both
+    python "python script/analysis_anemia_burden.py" --primary 7|8 --cardiac either|both
         full models
 
 Hemoglobin curve
@@ -30,7 +30,7 @@ import psycopg
 from lifelines import CoxPHFitter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from analysis_v2_temporal import (  # noqa: E402
+from analysis_temporal import (  # noqa: E402
     COVARIATES, DSN, HORIZON, OUT, aki_summary, fmt, landmark_cohort, load, logit, read,
 )
 
@@ -113,7 +113,7 @@ def cardiac_flags():
     """Coronary disease (ICD) and reduced EF, echo first: LVEF <40% on the most recent
     MIMIC-IV-ECHO study within 1 year before surgery; if none, coded HFrEF."""
     with psycopg.connect(DSN) as con:
-        return read(con, "SELECT hadm_id, chd, low_ef AS hfref FROM wvs_v2.cardiac_flags").set_index("hadm_id").astype(int)
+        return read(con, "SELECT hadm_id, chd, low_ef AS hfref FROM wvs.cardiac_flags").set_index("hadm_id").astype(int)
 
 
 def build_long(d, aki, lag=0.0):

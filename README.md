@@ -36,18 +36,18 @@ python "python script/run_master_pipeline.py"            # build the cohort (SQL
 python "python script/run_master_pipeline.py" --skip-sql # analyses only, database already built
 ```
 
-The SQL step runs `SQL Scripts/00_WVS_master_pipeline.sql`, which loads MIMIC-IV-Echo if needed, builds the cohort, KDIGO staging and time-stamped hemoglobin, creatinine, transfusion, vasopressor and blood pressure series in schema `wvs_v2`, the cardiac subgroup flags, and descriptive urine-output checks.
+The SQL step runs `SQL Scripts/00_WVS_master_pipeline.sql`, which loads MIMIC-IV-Echo if needed, builds the cohort, KDIGO staging and time-stamped hemoglobin, creatinine, transfusion, vasopressor and blood pressure series in schema `wvs`, the cardiac subgroup flags, and descriptive urine-output checks.
 
-## Outputs (`results_v2/`, aggregate only)
+## Outputs (`results/`, aggregate only)
 
 | Script | Output |
 |---|---|
-| `analysis_v2_temporal.py` | cohort flow; AKI by operation; AKI definition checks; 24-, 48- and 72-hour landmark models and sensitivity analyses; time-varying Cox model; baseline creatinine windows; transfusion from red cell orders |
-| `analysis_v2_anemia_burden.py` | anemia burden and trajectory (time below thresholds, area, decline) |
-| `analysis_v2_severity.py` | severe AKI (stage 2-3, stage 3, renal replacement therapy, progression from stage 1) |
-| `analysis_v2_procedure_interaction.py` | hemoglobin by index operation interaction |
-| `analysis_v2_open_endovascular.py` | open vs endovascular repair, separate models |
-| `analysis_v2_reporting.py` | unadjusted estimates, follow-up, missing data, calendar period and ICD revision |
+| `analysis_temporal.py` | cohort flow; AKI by operation; AKI definition checks; 24-, 48- and 72-hour landmark models and sensitivity analyses; time-varying Cox model; baseline creatinine windows; transfusion from red cell orders |
+| `analysis_anemia_burden.py` | anemia burden and trajectory (time below thresholds, area, decline) |
+| `analysis_severity.py` | severe AKI (stage 2-3, stage 3, renal replacement therapy, progression from stage 1) |
+| `analysis_procedure_interaction.py` | hemoglobin by index operation interaction |
+| `analysis_open_endovascular.py` | open vs endovascular repair, separate models |
+| `analysis_reporting.py` | unadjusted estimates, follow-up, missing data, calendar period and ICD revision |
 | `run_master_pipeline.py` | Table I, forest plot data, figures (TIFF, 300 dpi), and `manuscript_numbers.json` (every number quoted in the manuscript) |
 
 Analyses specified after the primary results (anemia burden, severe AKI, index-operation interaction, open vs endovascular repair) are labeled exploratory in the code and the manuscript.

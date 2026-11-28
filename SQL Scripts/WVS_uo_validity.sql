@@ -1,5 +1,5 @@
 /* WVS - validity checks for urine-output-only AKI (run after WVS_uo_reliability.sql). Aggregates only. */
-SET search_path TO wvs_v2, public;
+SET search_path TO wvs, public;
 DROP TABLE IF EXISTS uo_validity;
 CREATE TABLE uo_validity AS
 WITH crmax AS (

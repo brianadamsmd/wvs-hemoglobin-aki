@@ -22,9 +22,9 @@ i.e. open aortic repair alone).
 Difference between strata: z test of the difference in log hazard ratios between the separately
 fitted strata (admissions do not overlap; patients with admissions in both strata are counted).
 
-Output (aggregate only): results_v2/23_open_vs_endovascular.csv
+Output (aggregate only): results/23_open_vs_endovascular.csv
 
-Run: ~/.venvs/wvs_v2/bin/python "python script/analysis_v2_open_endovascular.py"
+Run: python "python script/analysis_open_endovascular.py"
 """
 
 import sys
@@ -37,8 +37,8 @@ from lifelines import CoxPHFitter
 from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import analysis_v2_procedure_interaction as interaction  # noqa: E402
-import analysis_v2_temporal as temporal  # noqa: E402
+import analysis_procedure_interaction as interaction  # noqa: E402
+import analysis_temporal as temporal  # noqa: E402
 
 OUT = temporal.OUT
 OPEN = {"OPEN_AORTIC", "OPEN_LE_BYPASS", "CEA"}

@@ -4,11 +4,11 @@
  PostgreSQL / MIMIC-IV
 
  Reads only:   mimiciv_hosp, mimiciv_icu, mimiciv_derived
- Writes only:  wvs_v2
+ Writes only:  wvs
 
  Run:
    psql -h localhost -d mimiciv -v ON_ERROR_STOP=1 \
-        -f "SQL Scripts/WVS_v2_temporal_pipeline.sql"
+        -f "SQL Scripts/WVS_temporal_pipeline.sql"
 
  Design
  ----------------------------------------------------------------------------
@@ -63,13 +63,13 @@
   data are stored as time-stamped series relative to t0. MAP, vasopressor
   and transfusion data exist only while a patient is in the ICU; icu_periods
   lets the analysis account for that. The landmark and time-varying
-  analyses are built in python script/analysis_v2_temporal.py.
+  analyses are built in python script/analysis_temporal.py.
  ============================================================================ */
 
 \timing on
-DROP SCHEMA IF EXISTS wvs_v2 CASCADE;
-CREATE SCHEMA wvs_v2;
-SET search_path TO wvs_v2, public;
+DROP SCHEMA IF EXISTS wvs CASCADE;
+CREATE SCHEMA wvs;
+SET search_path TO wvs, public;
 
 /* --------------------------------------------------------------------------
  1. ADMISSION-LEVEL DIAGNOSIS FLAGS
@@ -134,7 +134,7 @@ ALTER TABLE proc_flags ADD PRIMARY KEY (hadm_id);
 
 CREATE TABLE proc_candidates AS
 WITH x AS (
-  SELECT p.subject_id, p.hadm_id, p.chartdate, p.icd_code, p.icd_version,
+  SELECT p.subject_id, p.hadm_id, p.chartdate, p.seq_num, p.icd_code, p.icd_version,
     COALESCE(d.dx_pad,0) AS pad, COALESCE(d.dx_le_aneurysm,0) AS lea,
     COALESCE(d.dx_graft_complication,0) AS graft, COALESCE(d.dx_carotid,0) AS car,
     COALESCE(d.dx_dissection,0) AS dis, COALESCE(f.le_arteriogram,0) AS le_angio
@@ -142,7 +142,7 @@ WITH x AS (
   LEFT JOIN dx_flags d USING (hadm_id)
   LEFT JOIN proc_flags f USING (hadm_id)
 )
-SELECT subject_id, hadm_id, chartdate, icd_code, icd_version, category,
+SELECT subject_id, hadm_id, chartdate, seq_num, icd_code, icd_version, category,
   CASE category
     WHEN 'OPEN_AORTIC' THEN 1 WHEN 'EVAR' THEN 1 WHEN 'ENDO_PERIPH_ANEURYSM' THEN 1
     WHEN 'CEA' THEN car WHEN 'CAS' THEN car
@@ -175,8 +175,10 @@ WITH ranked AS (
                           WHEN 'OPEN_LE_BYPASS' THEN 4 WHEN 'CEA' THEN 5 WHEN 'CAS' THEN 6 WHEN 'PVI' THEN 7 END AS cat_rank
   FROM proc_candidates
 ), best AS (
+  -- Ties (same category and date) go to the code listed first on the admission (seq_num), so the
+  -- recorded index code is the same on every run.
   SELECT DISTINCT ON (hadm_id) subject_id, hadm_id, category, cat_rank, chartdate, icd_code, icd_version, dx_supported
-  FROM ranked ORDER BY hadm_id, cat_rank, chartdate
+  FROM ranked ORDER BY hadm_id, cat_rank, chartdate, seq_num, icd_code
 )
 SELECT b.subject_id, b.hadm_id, b.category AS index_category, b.chartdate AS index_date,
        b.icd_code AS index_icd_code, b.icd_version AS index_icd_version, b.dx_supported,
@@ -467,7 +469,7 @@ WHERE i.itemid IN (225168, 226368, 227070)
 -- 9g2. Red-cell product orders from provider order entry (hospital-wide, so ward
 --      transfusions are included); used in a sensitivity analysis. Same window as 9g.
 --      Orders are not administrations and carry no unit count; validated against
---      ICU-charted transfusions in analysis_v2_temporal.transfusion_orders().
+--      ICU-charted transfusions in analysis_temporal.transfusion_orders().
 CREATE TABLE rbc_orders AS
 SELECT c.hadm_id, EXTRACT(EPOCH FROM (p.ordertime - c.t0))/3600.0 AS hrs
 FROM cohort c JOIN mimiciv_hosp.poe p ON p.hadm_id=c.hadm_id

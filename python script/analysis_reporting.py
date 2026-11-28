@@ -15,9 +15,9 @@ results were known). No new exposure or outcome is defined; every model reuses t
          ICD-10 procedure codes (ICD-10 replaced ICD-9 in US hospitals in October 2015, so the
          coding revision marks the true calendar era), with a z test of the difference.
 
-Output (aggregate only): results_v2/24_reporting_items.csv
+Output (aggregate only): results/24_reporting_items.csv
 
-Run: ~/.venvs/wvs_v2/bin/python "python script/analysis_v2_reporting.py"
+Run: python "python script/analysis_reporting.py"
 """
 
 import sys
@@ -32,7 +32,7 @@ from lifelines import CoxPHFitter
 from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import analysis_v2_temporal as temporal  # noqa: E402
+import analysis_temporal as temporal  # noqa: E402
 
 OUT = temporal.OUT
 COX_COVS = ["icu_so_far", "rbc_so_far", "vaso_so_far", "log_map65_so_far", "age", "male", "baseline_cr",
@@ -44,8 +44,8 @@ def extra():
         return temporal.read(con, """
             SELECT c.hadm_id, c.index_icd_version, p.anchor_year_group, f.preop_lvef_1y::float8 AS preop_lvef_1y,
                    (c.charlson IS NULL)::int AS charlson_missing
-            FROM wvs_v2.cohort c JOIN mimiciv_hosp.patients p USING (subject_id)
-            JOIN wvs_v2.cardiac_flags f USING (hadm_id)""").set_index("hadm_id")
+            FROM wvs.cohort c JOIN mimiciv_hosp.patients p USING (subject_id)
+            JOIN wvs.cardiac_flags f USING (hadm_id)""").set_index("hadm_id")
 
 
 def cox(long, covs, label):

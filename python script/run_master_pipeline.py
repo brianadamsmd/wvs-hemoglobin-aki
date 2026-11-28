@@ -3,26 +3,26 @@ WVS MASTER PIPELINE - recreates every number, table and figure in the
 manuscript from the local MIMIC-IV v3.1 / MIMIC-IV-ECHO database.
 
 Run from the "WVS Research" folder:
-    ~/.venvs/wvs_v2/bin/python "python script/run_master_pipeline.py"            # SQL + analyses
-    ~/.venvs/wvs_v2/bin/python "python script/run_master_pipeline.py" --skip-sql # analyses only
+    python "python script/run_master_pipeline.py"            # SQL + analyses
+    python "python script/run_master_pipeline.py" --skip-sql # analyses only
 
 Steps
   1. SQL Scripts/00_WVS_master_pipeline.sql  (cohort, KDIGO, time-stamped series, echo)
-  2. analysis_v2_temporal.py      -> results_v2/01-11 (main, landmark, Cox, sensitivity)
-  3. analysis_v2_anemia_burden.py -> results_v2/12-14 (exploratory anemia burden, specified after the
+  2. analysis_temporal.py      -> results/01-11 (main, landmark, Cox, sensitivity)
+  3. analysis_anemia_burden.py -> results/12-14 (exploratory anemia burden, specified after the
                                      primary results; 7 g/dL primary, cardiac subgroup = coronary
                                      disease or reduced EF)
-  3b. analysis_v2_severity.py     -> results_v2/19 (exploratory: KDIGO stage 2-3, stage 3, RRT,
+  3b. analysis_severity.py     -> results/19 (exploratory: KDIGO stage 2-3, stage 3, RRT,
                                      progression from stage 1)
-  3c. analysis_v2_procedure_interaction.py -> results_v2/20 (exploratory: hemoglobin x index
+  3c. analysis_procedure_interaction.py -> results/20 (exploratory: hemoglobin x index
                                      operation interaction in the time-varying Cox model)
-  3e. analysis_v2_open_endovascular.py -> results_v2/23 (exploratory: open vs endovascular repair,
+  3e. analysis_open_endovascular.py -> results/23 (exploratory: open vs endovascular repair,
                                      separate models by approach)
-  3f. analysis_v2_reporting.py   -> results_v2/24 (STROBE/RECORD reporting items: unadjusted
+  3f. analysis_reporting.py   -> results/24 (STROBE/RECORD reporting items: unadjusted
                                      estimates, follow-up, missing data, calendar period and
                                      ICD revision)
   4. Table I, forest plot data, figures (TIFF, 300 dpi)
-  5. results_v2/manuscript_numbers.json - every number quoted in the manuscript
+  5. results/manuscript_numbers.json - every number quoted in the manuscript
 
 Only aggregate results are written; no patient-level rows leave the database.
 """
@@ -45,12 +45,12 @@ import matplotlib.ticker  # noqa: E402,F401
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import analysis_v2_anemia_burden as burden  # noqa: E402
-import analysis_v2_severity as severity  # noqa: E402
-import analysis_v2_procedure_interaction as proc_int  # noqa: E402
-import analysis_v2_open_endovascular as open_endo  # noqa: E402
-import analysis_v2_reporting as reporting  # noqa: E402
-import analysis_v2_temporal as temporal  # noqa: E402
+import analysis_anemia_burden as burden  # noqa: E402
+import analysis_severity as severity  # noqa: E402
+import analysis_procedure_interaction as proc_int  # noqa: E402
+import analysis_open_endovascular as open_endo  # noqa: E402
+import analysis_reporting as reporting  # noqa: E402
+import analysis_temporal as temporal  # noqa: E402
 
 ROOT = HERE.parent
 OUT = temporal.OUT
@@ -246,8 +246,8 @@ def main():
                WHEN a.race IN ('UNKNOWN', 'UNABLE TO OBTAIN', 'PATIENT DECLINED TO ANSWER') THEN 'unknown'
                ELSE 'specific' END AS race_other_kind,
           f.chd, f.low_ef, f.hfref_icd, f.preop_lvef_1y::float8 AS preop_lvef_1y, f.anchor_year_group
-        FROM wvs_v2.cohort c JOIN mimiciv_hosp.admissions a USING (hadm_id)
-        JOIN wvs_v2.cardiac_flags f USING (hadm_id)""").set_index("hadm_id")
+        FROM wvs.cohort c JOIN mimiciv_hosp.admissions a USING (hadm_id)
+        JOIN wvs.cardiac_flags f USING (hadm_id)""").set_index("hadm_id")
     c = d["cohort"].set_index("hadm_id").join(aki).join(extra)
     c["aki_7d"] = c.aki_onset_hrs.notna().astype(int)
     t1 = table1(c.copy())
@@ -304,9 +304,9 @@ def main():
         "male_n": int(c.male.sum()), "male_pct": round(100 * c.male.mean(), 1),
         "nonelective_n": int(c.nonelective.sum()), "nonelective_pct": round(100 * c.nonelective.mean(), 1),
         "aki_7d_n": int(c.aki_7d.sum()), "aki_7d_pct": round(100 * c.aki_7d.mean(), 1),
-        "aki_unanchored_pct": float(val["v2 sensitivity: 48-h rise not anchored to baseline, 7 days (%)"]),
+        "aki_unanchored_pct": float(val["Sensitivity: 48-h rise not anchored to baseline, 7 days (%)"]),
         "mit_cr_pct": float(val["MIT-LCP derived KDIGO creatinine AKI, same patients, 7 days (%)"]),
-        "mit_agreement_pct": float(val["Agreement v2 vs MIT-LCP creatinine AKI (%)"]),
+        "mit_agreement_pct": float(val["Agreement vs MIT-LCP creatinine AKI (%)"]),
         "t0_sources": c.t0_source.value_counts().sort_index().to_dict(),
         "baseline_sources": c.baseline_source.value_counts().to_dict(),
         "has_cr_dayof": int(c.has_cr_dayof.sum()), "has_cr_7d": int(c.has_cr_7d.sum()),
@@ -350,7 +350,7 @@ def main():
                COUNT(*) FILTER (WHERE index_category IN ('PVI','CAS') AND index_icd_version=10
                                 AND index_icd_code ~ '^0[34]7' AND substr(index_icd_code,5,1)='0') AS open_approach_angioplasty,
                COUNT(*) FILTER (WHERE index_category='ENDO_PERIPH_ANEURYSM') AS endo_periph_aneurysm
-        FROM wvs_v2.cohort""").iloc[0]
+        FROM wvs.cohort""").iloc[0]
     num["category_detail"] = {k: int(v) for k, v in cat.items()}
     (OUT / "manuscript_numbers.json").write_text(json.dumps(num, indent=1, default=str))
     print("\nTable I preview:\n", t1.head(8).to_string(index=False))
