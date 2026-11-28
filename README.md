@@ -47,6 +47,7 @@ The SQL step runs `SQL Scripts/00_WVS_master_pipeline.sql`, which loads MIMIC-IV
 | `analysis_v2_severity.py` | severe AKI (stage 2-3, stage 3, renal replacement therapy, progression from stage 1) |
 | `analysis_v2_procedure_interaction.py` | hemoglobin by index operation interaction |
 | `analysis_v2_open_endovascular.py` | open vs endovascular repair, separate models |
+| `analysis_v2_reporting.py` | unadjusted estimates, follow-up, missing data, calendar period and ICD revision |
 | `run_master_pipeline.py` | Table I, forest plot data, figures (TIFF, 300 dpi), and `manuscript_numbers.json` (every number quoted in the manuscript) |
 
 Analyses specified after the primary results (anemia burden, severe AKI, index-operation interaction, open vs endovascular repair) are labeled exploratory in the code and the manuscript.

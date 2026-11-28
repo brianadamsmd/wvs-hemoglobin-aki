@@ -18,6 +18,9 @@ Steps
                                      operation interaction in the time-varying Cox model)
   3e. analysis_v2_open_endovascular.py -> results_v2/23 (exploratory: open vs endovascular repair,
                                      separate models by approach)
+  3f. analysis_v2_reporting.py   -> results_v2/24 (STROBE/RECORD reporting items: unadjusted
+                                     estimates, follow-up, missing data, calendar period and
+                                     ICD revision)
   4. Table I, forest plot data, figures (TIFF, 300 dpi)
   5. results_v2/manuscript_numbers.json - every number quoted in the manuscript
 
@@ -46,6 +49,7 @@ import analysis_v2_anemia_burden as burden  # noqa: E402
 import analysis_v2_severity as severity  # noqa: E402
 import analysis_v2_procedure_interaction as proc_int  # noqa: E402
 import analysis_v2_open_endovascular as open_endo  # noqa: E402
+import analysis_v2_reporting as reporting  # noqa: E402
 import analysis_v2_temporal as temporal  # noqa: E402
 
 ROOT = HERE.parent
@@ -122,7 +126,7 @@ def table1(c):
         add(f"  {g}", pct, f"pg_{g}")
     rows[-5]["P value"] = (lambda p: "<.001" if p < .001 else f"{p:.3f}".lstrip("0"))(p_cat("proc_group"))
     add("Concomitant cardiac or thoracic aortic surgery", pct, "concomitant_cardiac_thoracic", p_cat("concomitant_cardiac_thoracic"))
-    add("Ruptured aortic or peripheral aneurysm", pct, "dx_ruptured_aneurysm", p_cat("dx_ruptured_aneurysm"))
+    add("Ruptured aortic aneurysm", pct, "dx_ruptured_aneurysm", p_cat("dx_ruptured_aneurysm"))
     add("Aortic dissection", pct, "dx_dissection", p_cat("dx_dissection"))
     header("Comorbidity")
     add("Charlson comorbidity index, median (IQR)", lambda s: med_iqr(s, 0), "charlson", p_cont("charlson", "median"))
@@ -229,6 +233,8 @@ def main():
     pint = proc_int.main()
     print("Running exploratory open vs endovascular stratification ...", flush=True)
     oe = open_endo.main()
+    print("Running reporting items (unadjusted, follow-up, missing data, period) ...", flush=True)
+    rep_items = reporting.main()
 
     # Cohort-level data for Table I (aggregated before writing)
     extra = read("""
@@ -335,6 +341,7 @@ def main():
         "procedure_interaction": pint.to_dict(orient="records"),
         "transfusion_orders": pd.read_csv(OUT / "22_transfusion_orders.csv").fillna("").to_dict(orient="records"),
         "open_endovascular": oe.fillna("").to_dict(orient="records"),
+        "reporting_items": rep_items.fillna("").to_dict(orient="records"),
     }
     num["onset_within_24h"] = int((c.aki_onset_hrs <= 24).sum())
     cat = read("""
